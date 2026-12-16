@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import {drawRun} from '../../shared/run-display.js';
+import {showcase} from '../../shared/showcase.js';
+import {startRun} from '../../shared/runs.js';
 import {newCampaign} from './sim/campaign.js';
 import {activateMods, mods, packs} from './modding.js';
 import {mountModMenu} from './mod-menu.js';
@@ -59,6 +62,7 @@ const TIPS = ['Move the mouse to look around. W and S set the throttle; A and D 
   'Small rocks crack under a broadside. Ore and cargo drift into your hold on their own.'];
 
 function setMode(next) {
+  $('btn-cancel-run').hidden = next !== 'paused' || !world?.run;
   mode = next; gamepad.reset(); pad = idlePad(); world?.cancelAim();
   for (const [name, node] of Object.entries(overlays)) node.hidden = !((name === 'menu' && next === 'menu') || (name === 'help' && next === 'help') || (name === 'pause' && next === 'paused')
     || (name === 'workshop' && next === 'workshop') || (name === 'fail' && next === 'fail') || (name === 'dead' && next === 'dead') || (name === 'station' && next === 'docked'));
@@ -74,8 +78,8 @@ const loadSave = () => sanitizeSave(store.get(SAVE_KEY));
 
 const station = new StationUI(overlays.station, {
   onChange: save, sound: name => audio.play(name, {gain: 0.6}),
-  onLaunch() {
-    save(); world.launch(); drainEvents(); messages.length = 0; view3.rel = 0; view3.pitch = 0.42;
+  onLaunch(trial = false) {
+    save(); world.launch(); if (trial) startRun(world); drainEvents(); messages.length = 0; view3.rel = 0; view3.pitch = 0.42;
     setMode('flight'); castOff = world.time;
     if (!settings.tips) { tipIndex = 0; tipAt = world.time + 1.5; }
     say(`Cast off from ${STATIONS[player.station].name}.`, 'good');
@@ -95,6 +99,7 @@ function heard(pos, name, base = 1, range = 2600, rate = 1) {
 function drainEvents() {
   for (const e of world.events) {
     switch (e.type) {
+      case 'checkpoint': audio.play(world.run ? 'click' : 'dock', {gain: 0.7}); break;
       case 'msg':
         say(e.text, e.tone, e.from ?? null);
         if (e.tone === 'warn' && performance.now() - lastAlert > 1500) { lastAlert = performance.now(); audio.play('alert', {gain: 0.5}); }
@@ -230,6 +235,12 @@ $('btn-continue').addEventListener('click', () => { audio.unlock(); const state 
 $('btn-help').addEventListener('click', () => { helpFrom = 'menu'; setMode('help'); });
 $('btn-pause-help').addEventListener('click', () => { helpFrom = 'paused'; setMode('help'); });
 overlays.help.querySelector('[data-close]').addEventListener('click', closeHelp);
+$('btn-cancel-run').addEventListener('click', () => {
+  if (mode !== 'paused' || !world?.run) return;
+  world.run = null;
+  say('Run cancelled. Local signals restored.');
+  setMode('flight');
+});
 $('btn-resume').addEventListener('click', () => { audio.unlock(); setMode('flight'); });
 const quit = () => { world = null; player = null; refreshMenu(); setMode('menu'); };
 $('btn-quit').addEventListener('click', quit); $('btn-dead-quit').addEventListener('click', quit);
@@ -275,8 +286,9 @@ function frame(now) {
     backdrop ??= new World(newPlayer(11), {modded: false});
     backdrop.step(Math.min(seconds, 0.05), {}); backdrop.events.length = 0;
     updatePoses(backdrop, 1, now / 1000);
-    orbit([120, 60, 0], 2.3 + now / 1000 * 0.03, 0.2, 1250);
-    scene.draw(backdrop, cam, poses, 0, seconds);
+    orbit([120, 60, 0], 2.3 + (reducedMotion ? 0 : Math.sin(now / 13000) * .22), 0.2, 1250);
+    showcase(cam, poses, backdrop, view.clientWidth / view.clientHeight, reducedMotion ? 0 : now / 1000);
+    scene.draw(backdrop, {...cam,showcase:true}, poses, 0, reducedMotion ? 0 : seconds);
     audio.update(false);
     return;
   }
@@ -309,7 +321,10 @@ function frame(now) {
   sizeHud();
   if (banner && now > banner.until) banner = null;
   const ui = {cursor: padControl ? null : cursor, controller: padControl, messages, poses, camYaw: viewYaw(), hint: banner?.text ?? (padControl ? 'RT steady / release volley · LT deflector · B brake · RS signal' : look.locked || mode !== 'flight' || world.time - castOff > 14 ? null : 'Click the view to capture the mouse — or drag to look; arrow keys also work')};
-  if (mode === 'map') drawMap(ctx, hud.clientWidth, hud.clientHeight, world, ui); else drawHud(ctx, hud.clientWidth, hud.clientHeight, world, scene, ui);
+  if (mode === 'map') drawMap(ctx, hud.clientWidth, hud.clientHeight, world, ui); else {
+    drawHud(ctx, hud.clientWidth, hud.clientHeight, world, scene, ui);
+    drawRun(ctx, hud.clientWidth, hud.clientHeight, world, scene);
+  }
   const power = me.warp.state === 'on' ? 3 : me.boosting ? 1.8 : me.throttle;
   audio.update(mode === 'flight', power, world.nearestHostile(3000) ? 1 : 0, world);
 }

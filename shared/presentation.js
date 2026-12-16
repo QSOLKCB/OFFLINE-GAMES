@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {bakeNebula} from './nebula.js';
 import {bakePlanet} from './surface-detail.js';
 // VANILLAJS packed XYZ/RGB scene adapter. Simulation never depends on this module.
 import {perspective, viewMatrix, multiplyMatrices, rotate} from '../VAGRANT_STARS/vendor/vanillajs/modules/math/index.js';
@@ -63,7 +64,8 @@ export class Renderer {
     } catch { this.useCPU(); }
   }
   draw(mesh) {
-    if(this.gpu){try {this.gpu.draw(mesh,this.additive,this.writeDepth,this.fogValue);return;} catch {this.useCPU();}}
+    // Keep star points behind the Canvas planet pass in Three.js mode.
+    if(this.gpu && !(this.backend==='three' && mesh.mode==='points')){try {this.gpu.draw(mesh,this.additive,this.writeDepth,this.fogValue);return;} catch {this.useCPU();}}
     const d=mesh.data, m=this.vp,ctx=this.ctx,w=this.canvas.width,h=this.canvas.height;
     ctx.globalCompositeOperation=this.additive?'lighter':'source-over';
     const stride=mesh.mode==='triangles'?18:mesh.mode==='lines'?12:6, faces=[];
@@ -101,6 +103,11 @@ export class Renderer {
     ctx.globalCompositeOperation='source-over';
   }
   end(){try {this.gpu?.end();} catch {this.useCPU();}}
+  async enableThree(){
+    const {ThreeScene}=await import('./three-scene.js');
+    this.gpu=new ThreeScene(this.canvas,()=>this.useCPU());
+    this.backend='three';this.onBackend?.();
+  }
   async enableGPU(adapter){
     const {GPUBackend}=await import('./webgpu.js');
     const backend=await GPUBackend.create(this.canvas,adapter,()=>this.useCPU());
@@ -114,10 +121,7 @@ export class Environment {
   configure(seed,sky,planets){
     const key=JSON.stringify([seed,sky,planets]);if(this.key===key)return;this.key=key;this.bakes++;
     const c=document.createElement('canvas');c.width=960;c.height=540;const ctx=c.getContext('2d');
-    ctx.fillStyle='#030711';ctx.fillRect(0,0,960,540);
-    for(const [x,y,r,col] of [[240,180,370,'#143653'],[720,310,310,'#34223d'],[460,420,210,'#103943']]){
-      const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'#03071100');ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
-    }
+    bakeNebula(ctx,seed,sky);
     const core=globalThis.GalaxyCore, settings={...core.defaults(),seed,inclination:72,rotation:-24,dynamics:'legacy'};
     const sample=core.buildSample(16384,1024,seed), star={};
     // OPT-INV-001: seed/settings are the complete identity of this one cached sky.
@@ -151,16 +155,17 @@ export class Environment {
     if(!this.nearPlanet){this.nearPlanet=document.createElement('canvas');}
     const canvas=this.nearPlanet;
     if(!this.nearPixels||canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;this.nearPixels=canvas.getContext('2d').createImageData(width,height);}
+    const size=texture.width, half=(size-1)/2;
     let source=this.planetPixels.get(texture);
-    if(!source){source=texture.getContext('2d').getImageData(0,0,256,256).data;this.planetPixels.set(texture,source);}
+    if(!source){source=texture.getContext('2d').getImageData(0,0,size,size).data;this.planetPixels.set(texture,source);}
     const data=this.nearPixels.data;data.fill(0);
     const tan=Math.tan(Math.PI/5.2),aspect=w/h;
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
       const dx=(2*(x+.5)/width-1)*aspect*tan,dy=(1-2*(y+.5)/height)*tan;
       const t=planetRayHit(center,dx,dy);if(t===null)continue;
       const nx=t*dx-center[0],ny=t*dy-center[1];
-      const tx=Math.max(0,Math.min(255,Math.round(127.5+nx*126))),ty=Math.max(0,Math.min(255,Math.round(127.5-ny*126)));
-      const i=(y*width+x)*4,j=(ty*256+tx)*4;
+      const tx=Math.round(half+nx*(half-1)),ty=Math.round(half-ny*(half-1));
+      const i=(y*width+x)*4,j=(ty*size+tx)*4;
       data[i]=source[j];data[i+1]=source[j+1];data[i+2]=source[j+2];data[i+3]=255;
     }
     canvas.getContext('2d').putImageData(this.nearPixels,0,0);
@@ -170,13 +175,44 @@ export class Environment {
 }
 export function mountGraphics(renderer){
   const panel=document.createElement('div');panel.className='graphics-controls';
-  panel.innerHTML='<span data-status>CPU · software rendering</span><button type="button" data-gpu disabled>Checking GPU…</button><button type="button" data-cpu hidden>Use CPU</button>';
+  panel.innerHTML=`<span data-status aria-live="polite">CPU · software rendering</span>
+    <button type="button" data-three>Enable Three.js + bloom</button>
+    <button type="button" data-gpu disabled>Checking GPU…</button>
+    <button type="button" data-cpu hidden>Use CPU</button>`;
   document.querySelector('#menu .menu-card').append(panel);
-  const gpu=panel.querySelector('[data-gpu]'),cpu=panel.querySelector('[data-cpu]'),status=panel.querySelector('[data-status]');
-  renderer.onBackend=()=>{status.textContent=renderer.backend==='cpu'?'CPU · software rendering':'WebGPU + WASM · enabled';cpu.hidden=renderer.backend==='cpu';gpu.hidden=!cpu.hidden;};
+  const gpu=panel.querySelector('[data-gpu]'), cpu=panel.querySelector('[data-cpu]');
+  const three=panel.querySelector('[data-three]'), status=panel.querySelector('[data-status]');
+  let available=false, busy=false;
+  function update(){
+    const active=renderer.backend!=='cpu';
+    status.textContent=active ? renderer.backend==='three' ? 'Three.js · bloom enabled' : 'WebGPU + WASM · enabled' : 'CPU · software rendering';
+    cpu.hidden=!active;gpu.hidden=three.hidden=active;
+    three.disabled=busy;gpu.disabled=busy || !available;
+  }
+  renderer.onBackend=update;
   cpu.onclick=()=>renderer.useCPU();
+  async function enable(useThree){
+    if (busy || renderer.backend!=='cpu') return;
+    busy=true;update();
+    let failed=false;
+    try {
+      if(useThree) await renderer.enableThree();
+      else {
+        const fresh=await detectGPU();
+        if(!fresh)throw Error('No compatible GPU');
+        await renderer.enableGPU(fresh);
+      }
+    } catch {renderer.useCPU();failed=true;}
+    finally {
+      busy=false;update();
+      if(failed)status.textContent='GPU unavailable · continuing on CPU';
+    }
+  }
+  three.onclick=()=>enable(true);
+  gpu.onclick=()=>enable(false);
   detectGPU().then(adapter=>{
-    gpu.textContent=adapter?'Enable WebGPU + WASM':'CPU mode · no compatible GPU';gpu.disabled=!adapter;
-    gpu.onclick=async()=>{gpu.disabled=true;try{const fresh=await detectGPU();if(!fresh)throw new Error('No compatible GPU');await renderer.enableGPU(fresh);}catch{renderer.useCPU();status.textContent='GPU unavailable · continuing on CPU';}finally{gpu.disabled=false;}};
+    available=!!adapter;
+    gpu.textContent=adapter?'Enable WebGPU + WASM':'WebGPU unavailable';
+    update();
   });
 }

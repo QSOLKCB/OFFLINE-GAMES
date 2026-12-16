@@ -159,6 +159,19 @@ export function capitalModel(cls, cannons, turrets, trim) {
     b.box([0, H * 0.56, L * 0.12], [B * 0.62, H * 0.2, L * 0.46], STEEL); // deckhouse
     b.box([0, H * 0.86, L * 0.2], [B * 0.36, H * 0.44, L * 0.16], HULL); b.box([0, H * 1.0, L * 0.165], [B * 0.4, H * 0.14, L * 0.1], GLASS); // bridge
     b.box([0, H * 1.22, L * 0.24], [B * 0.05, H * 0.36, B * 0.05], DARK); // mast
+    // Navigation mast, bridge glazing and deck-edge service galleries.
+    b.box([0,H*1.41,L*.24],[.32,.28,.32],[1,.19,.07],1);
+    b.box([0,H*1.28,L*.24],[B*.34,.18,.24],STEEL);
+    for(const m of [-1,1]) {
+      b.box([m*B*.32,H*.56,L*.12],[B*.035,H*.05,L*.42],[.98,.48,.12],1);
+      b.box([m*B*.204,H,L*.165],[B*.01,H*.06,L*.085],[.35,.86,1],1);
+      b.box([m*B*.38,H*.38,L*.045],[B*.115,H*.16,L*.56],DARK);
+      for(let i=0;i<6;i++) {
+        const z=L*(-.18+i*.09);
+        b.box([m*B*.38,H*.47,z],[B*.11,H*.04,L*.074],i===4?[.88,.42,.1]:STEEL);
+        b.box([m*B*.405,H*.49,z],[B*.02,H*.012,L*.045],[.43,.79,1],1);
+      }
+    }
     const ports = {port: [], star: []}, span = L * 0.5, zs = Array.from({length: cannons}, (_, i) => z0 + L * 0.3 + (cannons > 1 ? span * i / (cannons - 1) : span / 2));
     for (const m of [1, -1]) {
       b.box([m * B * 0.52, -H * 0.05, z0 + L * 0.55], [B * 0.14, H * 0.42, span + L * 0.1], t2); // gun deck sponson

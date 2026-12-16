@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {validRecords} from '../../../shared/runs.js';
 import {validCampaign} from './campaign.js';
 import {mods} from '../mod-api.js';
 // Captain state, trade and fitting-out. Pure: no DOM, clock or storage.
@@ -123,7 +124,7 @@ export function sanitizeSave(raw) {
     if (!s || s.v !== SAVE_VERSION || !HULLS[s.hull] || !BROADSIDES[s.battery] || !TURRETS[s.turret] || !STATIONS[s.station]) return null;
     if (!validCampaign(s.campaign)) return null;
     if (s.patrols === undefined) s.patrols = 0;
-    if (!int(s.patrols)) return null;
+    if (!validRecords(s.records, STATIONS) || !int(s.patrols)) return null;
     for (const [kind, tiers] of Object.entries(UPGRADES)) if (!Number.isInteger(s[kind]) || s[kind] < 1 || !tiers[s[kind]]) return null;
     if (!int(s.credits) || !int(s.seed) || !int(s.board) || !int(s.wanted) || !int(s.torps) || s.torps > HULLS[s.hull].torps || !num(s.time) || s.time < 0) return null;
     if (!num(s.hp) || s.hp <= 0 || s.hp > maxHull(s)) return null;

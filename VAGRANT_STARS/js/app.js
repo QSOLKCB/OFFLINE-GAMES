@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import {drawRun} from '../../shared/run-display.js';
+import {showcase} from '../../shared/showcase.js';
+import {startRun} from '../../shared/runs.js';
 import {activateMods, mods, packs} from './modding.js';
 import {mountModMenu} from './mod-menu.js';
 // VAGRANT STARS application shell: input, fixed-step loop, camera, sound and screens.
@@ -53,6 +56,7 @@ const TIPS = ['Move the mouse to steer. Hold W to open the throttle; the wheel w
   'Slingway rings fling you across a system. Fold gates lead to other stars.'];
 
 function setMode(next) {
+  $('btn-cancel-run').hidden = next !== 'paused' || !world?.run;
   mode = next; gamepad.reset(); pad = idlePad();
   for (const [name, node] of Object.entries(overlays)) node.hidden = !((name === 'menu' && next === 'menu') || (name === 'help' && next === 'help') || (name === 'pause' && next === 'paused')
     || (name === 'workshop' && next === 'workshop') || (name === 'fail' && next === 'fail') || (name === 'dead' && next === 'dead') || (name === 'station' && next === 'docked'));
@@ -70,8 +74,8 @@ const loadSave = () => sanitizeSave(store.get(SAVE_KEY));
 
 const station = new StationUI(overlays.station, {
   onChange: save, sound: name => audio.play(name, {gain: 0.6}),
-  onLaunch() {
-    save(); world.launch(); drainEvents(); messages.length = 0;
+  onLaunch(trial = false) {
+    save(); world.launch(); if (trial) { cursor = null; startRun(world); } drainEvents(); messages.length = 0;
     cam.q = [...world.playerShip.body.orientation]; mouseFlight = true;
     setMode('flight');
     if (!settings.tips) { tipIndex = 0; tipAt = world.time + 1.5; }
@@ -95,6 +99,7 @@ function heard(pos, name, base = 1, range = 1900, rate = 1) {
 function drainEvents() {
   for (const e of world.events) {
     switch (e.type) {
+      case 'checkpoint': audio.play(world.run ? 'click' : 'dock', {gain: 0.7}); break;
       case 'msg':
         say(e.text, e.tone, e.from ?? null);
         if (e.tone === 'warn' && performance.now() - lastAlert > 1500) { lastAlert = performance.now(); audio.play('alert', {gain: 0.5}); }
@@ -239,6 +244,12 @@ $('btn-continue').addEventListener('click', () => { audio.unlock(); const state 
 $('btn-help').addEventListener('click', () => { helpFrom = 'menu'; setMode('help'); });
 $('btn-pause-help').addEventListener('click', () => { helpFrom = 'paused'; setMode('help'); });
 overlays.help.querySelector('[data-close]').addEventListener('click', closeHelp);
+$('btn-cancel-run').addEventListener('click', () => {
+  if (mode !== 'paused' || !world?.run) return;
+  world.run = null;
+  say('Run cancelled. Local signals restored.');
+  setMode('flight');
+});
 $('btn-resume').addEventListener('click', () => { audio.unlock(); setMode('flight'); });
 const quit = () => { world = null; player = null; refreshMenu(); setMode('menu'); };
 $('btn-quit').addEventListener('click', quit); $('btn-dead-quit').addEventListener('click', quit);
@@ -280,11 +291,12 @@ function frame(now) {
     backdrop ??= (() => { const w = new World(newPlayer(11), {modded: false}); scene.setSystem(w.system); return w; })();
     backdrop.step(Math.min(seconds, 0.05), {}); backdrop.events.length = 0;
     updatePoses(backdrop, 1);
-    const a = 2.2 + now / 1000 * 0.04, base = backdrop.sector.byId.get('calder').pos;
+    const a = 1.08 + (reducedMotion ? 0 : Math.sin(now / 13000) * .12), base = backdrop.sector.byId.get('calder').pos;
     cam.pos = [base[0] + Math.cos(a) * 980, base[1] + 150, base[2] + Math.sin(a) * 980];
     const to = [base[0] - cam.pos[0] + Math.sin(a) * 420, base[1] - 130 - cam.pos[1], base[2] - cam.pos[2] - Math.cos(a) * 420], l = Math.hypot(...to);
     cam.q = lookQuat(to.map(v => v / l));
-    scene.draw(backdrop, cam, poses, 0, seconds);
+    showcase(cam, poses, backdrop, view.clientWidth / view.clientHeight, reducedMotion ? 0 : now / 1000);
+    scene.draw(backdrop, {...cam,showcase:true}, poses, 0, reducedMotion ? 0 : seconds);
     audio.update(false);
     return;
   }
@@ -317,7 +329,10 @@ function frame(now) {
   const hint = target && !target.body && !me.lane && !world.jump && Math.hypot(...target.pos.map((v, i) => v - me.body.position[i])) <= target.useRange
     ? `Press F to ${target.type === 'base' ? 'dock' : target.type === 'gate' ? 'jump' : target.type === 'signal' ? 'approach the signal' : 'ride the slingway'}` : me.lane ? 'Press F or X to leave the slingway' : null;
   const ui = {cursor: padControl ? {x: hud.clientWidth / 2, y: hud.clientHeight / 2} : cursor, mouseFlight: mouseFlight && !padControl, firing: firing || pad.held.has('fire'), messages, poses, hint: padControl ? 'A interact · Y hostile · RS signal · RB cruise · View map · Menu pause' : hint};
-  if (mode === 'map') drawMap(ctx, hud.clientWidth, hud.clientHeight, world, ui); else drawHud(ctx, hud.clientWidth, hud.clientHeight, world, scene, ui);
+  if (mode === 'map') drawMap(ctx, hud.clientWidth, hud.clientHeight, world, ui); else {
+    drawHud(ctx, hud.clientWidth, hud.clientHeight, world, scene, ui);
+    drawRun(ctx, hud.clientWidth, hud.clientHeight, world, scene);
+  }
   const power = me.lane ? 3 : me.cruise.state === 'on' ? 2.4 : me.burning ? 1.7 : me.throttle;
   audio.update(mode === 'flight', power, world.contacts().some(c => c.attitude === 'hostile' && c.dist < 2600) ? 1 : 0, world);
 }

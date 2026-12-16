@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {stepRun} from '../../../shared/runs.js';
 import {mods} from '../mod-api.js';
 // The live star system: flight, combat, traffic, gates and slingways. Pure simulation.
 // Built on VANILLAJS flight / collision / projectiles / lead-solver / interactions.
@@ -144,6 +145,7 @@ export class World {
     this.system = SYSTEMS[systemId]; this.sector = buildSector(this.system);
     this.ships = []; this.byId = new Map(); this.shots = new ProjectileSystem({capacity: 320}); this.bolts = new Map();
     this.missiles = []; this.loot = []; this.target = null; this.auto = null; this.jump = null; this.docked = null;
+    this.run = null;
     this.encounters = new EncounterDirector(this);
     this.spawnT = 2; this.tractorT = 0; this.groupId = 0; this.hazardT = 0;
     p.system = systemId; p.visited[systemId] = true;
@@ -388,7 +390,7 @@ export class World {
   }
   #dock(poi) {
     const p = this.player;
-    this.syncPlayer(); p.base = poi.id; p.board++; this.docked = poi.id;
+    this.syncPlayer(); p.base = poi.id; p.board++; this.docked = poi.id; this.run = null;
     this.events.push({type: 'dock', base: poi.id, result: missionOnDock(p, poi.id)});
   }
   launch() { if (this.over) return; this.enterSystem(this.player.system, {base: this.player.base}); this.events.push({type: 'launch'}); }
@@ -476,7 +478,8 @@ export class World {
     this.#stepLoot(dt);
     this.#stepMission(dt);
     this.#hazards(dt);
-    this.encounters.step(dt);
+    if (this.run) stepRun(this, dt);
+    if (!this.run) this.encounters.step(dt);
     this.#spawner(dt);
     if (this.ships.some(s => !s.alive || s.gone)) {
       for (const s of this.ships) if (!s.alive || s.gone) this.byId.delete(s.id);

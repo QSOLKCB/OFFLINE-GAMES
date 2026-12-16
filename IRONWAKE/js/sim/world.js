@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {stepRun} from '../../../shared/runs.js';
 import {mods} from '../mod-api.js';
 // The battle plane: sailing, broadsides, turrets, deflectors, warp, traffic and contracts.
 // Pure simulation on VANILLAJS flight / weapons / adaptive-circles / range2d / lead-solver.
@@ -82,6 +83,7 @@ export class World {
   #reset() {
     this.ships = []; this.byId = new Map(); this.shells = []; this.torpedoes = []; this.pickups = [];
     this.target = null; this.dest = null; this.docked = null; this.spawnT = 3; this.groupId = 0; this.ambushT = 6; this.staticDirty = true; this.aim = {side: null, t: 0};
+    this.run = null;
     this.encounters = new EncounterDirector(this);
     if (this.player.mission) { this.player.mission.spawned = false; this.player.mission.kills = 0; }
   }
@@ -254,7 +256,7 @@ export class World {
     if (this.stationHostile(port.s)) return this.note(`${port.s.name} refuses you. This port lists you as hostile.`, 'warn');
     if (speed > DOCK_SPEED) return this.note('Too fast to dock. Slow below 80 m/s.', 'warn');
     this.syncPlayer();
-    const player = this.player; player.station = port.s.id; player.board++; this.docked = port.s.id;
+    const player = this.player; player.station = port.s.id; player.board++; this.docked = port.s.id; this.run = null;
     this.events.push({type: 'dock', station: port.s.id, result: missionOnDock(player, port.s.id)});
   }
   syncPlayer() { const p = this.player, s = this.playerShip; p.hp = Math.max(1, Math.ceil(s.hp)); p.torps = s.torps; }
@@ -282,7 +284,8 @@ export class World {
     this.#stepTorpedoes(dt);
     this.#stepPickups(dt);
     this.#stepMission(dt);
-    this.encounters.step(dt);
+    if (this.run) stepRun(this, dt);
+    if (!this.run) this.encounters.step(dt);
     this.#spawner(dt);
     if (this.ships.some(s => !s.alive || s.gone)) {
       for (const s of this.ships) if (!s.alive || s.gone) this.byId.delete(s.id);
