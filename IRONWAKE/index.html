@@ -9,8 +9,9 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shared/frontier.css">
 </head>
-<body>
+<body class="ironwake">
 <canvas id="view" aria-label="Battle view"></canvas>
 <canvas id="hud" tabindex="0" aria-label="Bridge display. Mouse looks, keyboard sails."></canvas>
 <div id="flash" aria-hidden="true"></div>
@@ -76,7 +77,7 @@
     <h2>Paused</h2>
     <label>Effects volume <input id="vol-sfx" type="range" min="0" max="1" step="0.05"></label>
     <label>Music volume <input id="vol-music" type="range" min="0" max="1" step="0.05"></label>
-    <div class="menu-buttons"><button id="btn-resume" class="primary">Resume</button><button id="btn-pause-help">How to fight</button><button id="btn-quit">Quit to title</button></div>
+    <div class="menu-buttons"><button id="btn-resume" class="primary">Resume</button><button id="btn-pause-help">How to fight</button><button id="btn-cancel-run" hidden>End run</button><button id="btn-quit">Quit to title</button></div>
     <p class="small">Your game is saved each time you dock. Quitting at sea returns you to your last port.</p>
   </div>
 </section>
@@ -92,6 +93,6 @@
 <section id="fail" class="overlay" hidden><div class="panel narrow"><h2>Cannot start</h2><p id="fail-text"></p><p><a href="index.html">Return to original campaign</a></p><p class="small"><a href="../">◂ All offline games</a></p></div></section>
 <section id="station" class="overlay station" hidden></section>
 <script type="module" src="js/app.js"></script>
-<noscript><p style="color:#fff;padding:2rem">IRONWAKE needs JavaScript and WebGL.</p></noscript>
+<noscript><p style="color:#fff;padding:2rem">IRONWAKE needs JavaScript.</p></noscript>
 </body>
 </html>

@@ -191,6 +191,7 @@ export class Scene {
     this.time += dt; this.cam = cam;
     this.right = rotate(cam.q, [1, 0, 0]); this.up = rotate(cam.q, [0, 1, 0]); this.fwd = rotate(cam.q, [0, 0, -1]);
     const sd = SECTOR.sun.dir, sl = Math.hypot(...sd); this.light = sd.map(v => v / sl);
+    if (cam.showcase) this.light = rotate(cam.q, [-.52, .48, .32]);
     for (const s of [this.far, this.near, this.farGlow, this.nearGlow, this.lines]) s.reset();
     const blink = 0.55 + 0.45 * Math.sin(this.time * 4);
 
@@ -297,6 +298,14 @@ export class Scene {
     }
 
     // Draw passes.
+    if (world.run && !world.docked) {
+      const {points, index, salvage} = world.run;
+      const color = salvage ? [1, .52, .12] : [.18, 1, .89];
+      const point = points[index];
+      this.#disc(point, 24, color.map(x => x * (.35 + blink * .3)));
+      this.#disc(point, 7, color);
+      if (points[index + 1]) this.#disc(points[index + 1], 12, color.map(x => x * .32));
+    }
     r.begin([0, 0, 0], cam.q, {fog: 0});
     this.vp = multiplyMatrices(perspective(FOV, this.canvas.width / this.canvas.height), viewMatrix([0, 0, 0], cam.q));
     gl.depthMask(false);

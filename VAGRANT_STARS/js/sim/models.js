@@ -166,6 +166,20 @@ function builtinShipModel(hullId, trim) {
     b.loft([{z: -3.4, w: 0.8, h: 0.5, y: 0.55}, {z: -1.9, w: 1.2, h: 0.9, y: 0.85}, {z: 0.2, w: 0.9, h: 0.5, y: 0.8}], 5, GLASS);
     b.wing(0.9, 5.2, [-1.2, 3.6], [1.6, 3.4], 0, -0.25, 0.32, t2);
     b.fin(0, 0.6, 2.4, [1.6, 4.2], [3.2, 4.4], 0.22, trim);
+    // Swept intake fairings, running lights and inset wing stripes.
+    for (const side of [-1,1]) {
+      const x=side*1.45;
+      b.loft([{x:side*2.6,y:-.2,z:-.6,w:.38,h:.42},{x:side*2.6,y:-.1,z:.52,w:.62,h:.64},
+        {x:side*2.6,y:-.11,z:2.62,w:.32,h:.3}],6,STEEL);
+      b.loft([{x,y:.02,z:-1.3,w:.24,h:.28},{x,y:.16,z:.4,w:.84,h:.76},
+        {x,y:.12,z:3.4,w:.71,h:.65},{x,y:.06,z:4.1,w:.52,h:.47}],6,
+        i=>[DARK,STEEL,NOZZLE][i],{capGlow:1,capColor:[.16,.72,.96]});
+      b.box([x,.51,1.6],[.36,.06,1.85],DARK);
+      for(let i=0;i<4;i++) b.box([x,.55,.95+i*.38],[.41,.055,.12],trim);
+      if (side===1) b.wing(3.5,3.88,[.49,3.49],[.74,3.48],-.13,-.15,.35,[.04,.48,.58]);
+      b.box([side*5.08,-.22,2.55],[.26,.32,2.18],STEEL);
+      b.box([side*5.08,-.22,3.65],[.19,.18,.08],side<0?[1,.18,.08]:[.08,1,.65],1);
+    }
     engine(0, 0, 5.6, 0.62);
     barrel(2.6, -0.2, -0.4); barrel(-2.6, -0.2, -0.4);
   } else if (hullId === 'mule') {

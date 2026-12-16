@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Station screens: concourse, market, outfitter, shipyard and contract board (plain DOM).
+import {runCard} from '../../shared/run-display.js';
 import {FACTIONS, SYSTEMS, BASES, HULLS, GUNS, LAUNCHERS, SHIELDS, CONSUMABLES, GOODS, priceAt, stocks} from './sim/data.js';
 import {cargoUsed, cargoFree, levelOf, netWorth, nextLevelAt, standing, buyGood, sellGood, maxBuy, buyGun, sellGun, buyShield, buyLauncher,
   buyAmmo, buyConsumable, repair, repairCost, buyHull, hullQuote} from './sim/player.js';
@@ -34,6 +35,7 @@ export class StationUI {
     const p = this.player, id = this.base.id, n = Number(d.n);
     switch (d.act) {
       case 'tab': this.tab = d.tab; this.toast = null; this.sound('click'); return this.render();
+      case 'run': this.sound('click'); return this.onLaunch(true);
       case 'launch': this.sound('click'); return this.onLaunch();
       case 'repair': return this.#done(repair(p));
       case 'buy': return this.#done(buyGood(p, id, d.good, d.n === 'max' ? Math.max(1, maxBuy(p, id, d.good)) : n));
@@ -79,6 +81,7 @@ export class StationUI {
     }).join('');
     return `
       ${this.notice ? `<section class="card notice"><h2>${esc(this.notice.title)}</h2><p>${esc(this.notice.text)}</p></section>` : ''}
+      ${runCard(p, BASES)}
       <div class="cols">
         <section class="card"><h2>The concourse</h2><p>${esc(b.about)}</p><p class="rumor">Overheard: “${esc(rumor)}”</p>
           <h3>Captain's log</h3><p>Free-roam signals cleared: ${p.patrols ?? 0}. Next: ${['scout patrol', 'freighter rescue', 'route leader'][(p.patrols ?? 0) % 3]}.</p>

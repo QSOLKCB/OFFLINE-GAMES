@@ -194,6 +194,7 @@ export class Scene {
     let haze = 0;
     if (nebula) { const d = Math.hypot(cam.pos[0] - nebula.pos[0], cam.pos[1] - nebula.pos[1], cam.pos[2] - nebula.pos[2]); haze = nebula.density * Math.min(1, (nebula.radius - d) / 1500); }
     const fogNear = 0.000012 + haze * 0.0011;
+    if (cam.showcase) this.light = rotate(cam.q, [-.52, .48, .32]);
     for (const s of [this.far, this.near, this.farGlow, this.nearGlow, this.lines]) s.reset();
     const blink = 0.55 + 0.45 * Math.sin(this.time * 4), t = world.time;
 
@@ -307,6 +308,14 @@ export class Scene {
     }
 
     // Draw passes.
+    if (world.run && !world.docked) {
+      const {points, index, salvage} = world.run;
+      const color = salvage ? [1, .52, .12] : [.18, 1, .89];
+      const point = points[index];
+      this.#disc(point, 24, color.map(x => x * (.35 + blink * .3)));
+      this.#disc(point, 7, color);
+      if (points[index + 1]) this.#disc(points[index + 1], 12, color.map(x => x * .32));
+    }
     r.begin([0, 0, 0], cam.q, {fog: haze * 0.0028});
     this.vp = multiplyMatrices(perspective(FOV, this.canvas.width / this.canvas.height), viewMatrix([0, 0, 0], cam.q));
     gl.depthMask(false);

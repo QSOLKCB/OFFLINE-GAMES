@@ -10,3 +10,19 @@ VAGRANT STARS and IRONWAKE each vendor unmodified modules of QSOLKCB/VANILLAJS
 (Apache-2.0) under <game>/vendor/vanillajs with that project's LICENSE, NOTICE
 and a pinned provenance record. See VAGRANT_STARS/NOTICE.md and
 IRONWAKE/NOTICE.md for details.
+
+Frontier flight additions
+  QSOLKCB/Free-Vector (Apache-2.0), b356f409c3657630aa653371c9954ebc6d385a8a
+  shared/runs.js adapts the swept contact calculation in src/contact.js and
+  the discovery progression in src/discoveries.js for timed port routes.
+
+  FPSJS — The First-Person Foundry, QSOL-IMC (Apache-2.0)
+  QSOLKCB/FPSJS, f0cc54bb5b9df01b3a65ea1c90f3cbedb43050e12c1107b0c112890bff8862e7
+  shared/three-scene.js adapts modules/fx/composite.js for a transparent
+  premultiplied overlay on the existing sky and planet canvas.
+
+  Three.js r180, Copyright 2010-2025 Three.js Authors (MIT)
+  Unmodified core and module builds from QSOLKCB/FOUNDRY,
+  366eeb755ec2dfcaad4fa8af287f48352a447064, vendor/three/build.
+  See shared/vendor/three/LICENSE. The adapter uses the dynamic geometry
+  and explicit resource ownership approach of FOUNDRY sdk/three.js.

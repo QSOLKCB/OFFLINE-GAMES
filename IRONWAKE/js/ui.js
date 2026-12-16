@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {runCard} from '../../shared/run-display.js';
 import {CHAPTERS} from './sim/campaign.js';
 // Port screens: wardroom, market, dockyard and contract board (plain DOM).
 import {FACTIONS, SECTOR, STATIONS, HULLS, BROADSIDES, TURRETS, UPGRADES, TORPEDO, GOODS, marketEvent, stocks} from './sim/data.js';
@@ -30,6 +31,7 @@ export class StationUI {
     const p = this.player, id = this.station.id, n = Number(d.n);
     switch (d.act) {
       case 'tab': this.tab = d.tab; this.toast = null; this.sound('click'); return this.render();
+      case 'run': this.sound('click'); return this.onLaunch(true);
       case 'launch': this.sound('click'); return this.onLaunch();
       case 'repair': return this.#done(repair(p));
       case 'buy': return this.#done(buyGood(p, id, d.good, d.n === 'max' ? Math.max(1, maxBuy(p, id, d.good)) : n));
@@ -62,6 +64,7 @@ export class StationUI {
     const wanted = WANTED.map((m, i) => `<li class="${i < p.wanted ? 'done' : i === p.wanted ? 'now' : ''}">${i < p.wanted ? '✔' : i === p.wanted ? '➤' : '•'} ${esc(m.name)} <span class="dim">— ${esc(m.field)}, ${cr(m.reward)}</span></li>`).join('');
     return `${this.notice ? `<section class="card notice"><h2>${esc(this.notice.title)}</h2><p>${esc(this.notice.text)}</p></section>` : ''}
       ${p.campaign ? `<section class="card notice"><h2>The Lantern Ledger · ${p.campaign.chapter === CHAPTERS.length ? 'Campaign complete' : `Chapter ${p.campaign.chapter+1} / ${CHAPTERS.length}`}</h2><p>${p.campaign.chapter < CHAPTERS.length ? `${esc(CHAPTERS[p.campaign.chapter].title)} — meet ${esc(CHAPTERS[p.campaign.chapter].contact)} at ${esc(STATIONS[CHAPTERS[p.campaign.chapter].station].name)}. Open Contracts there for the briefing.` : 'The relief fleet sails again. Continue trading, mining, taking contracts and hunting the Most Wanted.'}</p>${p.campaign.chapter ? `<p class="small">Last log: ${esc(CHAPTERS[p.campaign.chapter-1].done)}</p>` : ''}</section>` : ''}
+      ${runCard(p, STATIONS)}
       <div class="cols">
         <section class="card"><h2>The wardroom</h2><p>${esc(s.about)}</p><p class="rumor">Overheard: “${esc(s.rumors[(p.board + p.stats.missions) % s.rumors.length])}”</p>
           <h3>Captain's log</h3><p>Rank ${levelOf(p)} · net worth ${cr(netWorth(p))}${next ? ` · next rank at ${cr(next)}` : ''}</p>

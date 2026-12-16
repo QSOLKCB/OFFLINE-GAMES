@@ -39,9 +39,22 @@
 
 Both games include procedural nebula skies, textured planets and atmospheres, animated port approaches, live dockside views and layered stereo sound. Each lives in its own folder with its own tests and a pinned copy of the [VANILLAJS](https://github.com/QSOLKCB/VANILLAJS) modules it uses.
 
+## Port runs
+
+Choose **New captain** or **Continue** in either original game and select **Start run** at the dock. The timer starts on launch. The HUD shows the next zone, distance, elapsed time and an arrow when the zone is off screen.
+
+| Game | Course | First clear at each port |
+| --- | --- | ---: |
+| VAGRANT STARS | Race through five cyan relay zones in order. Watch your elevation and boost along the straights. Each of the 13 ports has its own course. | 1,200 cr |
+| IRONWAKE | Recover four black boxes at each of five ports. Brake with X or B/Circle and hold inside each buoy at 28 m/s or slower for two continuous seconds. | 2,600 cr |
+
+Dock after finishing to save your reward and best time. Replay with another hull to beat the record. Docking early, riding a slingway, moving over 3 km from launch, leaving the system or choosing **Pause → End run** cancels the attempt. Free-roam signals wait during a run. Relay sprints defer random hostile formations while the course is active. Civilian traffic, contracts, collision damage and responses to provocation remain active. Mod profiles keep their own activities. Existing captain saves work without conversion.
+
 ## Visuals, CPU play and the new story
 
 Both games start with Canvas software rendering: no WebGL, WebGPU or WASM is required to play. Nearby hulls gain inset armor panels and edge lighting; stations gain surface panels and illuminated windows. Planets use cached procedural surfaces, storms and atmospheric rims. GALAXY supplies the deterministic decorative star field; VANILLAJS still drives the games.
+
+Select **Enable Three.js + bloom** at the title screen for WebGL 2 depth testing, multisampling where available, metallic edge highlights and glow. The local Three.js build loads on demand. **Use CPU** removes the overlay. Losing the WebGL context also restores CPU rendering. The choice resets when the page reloads. Both modes use the same flight controls, simulation, seeded nebulae and planet surfaces.
 
 When a compatible non-fallback WebGPU adapter and WASM support are available, the title screen offers **Enable WebGPU + WASM**. It stays off until clicked, does not persist across reloads, and returns to CPU rendering on device loss or initialization failure. **Use CPU** switches back. The former renderer remains available with `?renderer=webgl` for comparison. Graphics never change collision geometry, hardpoints, flight, combat, or mission simulation.
 
@@ -125,9 +138,10 @@ node IRONWAKE/tests/browser-smoke.mjs
 node IRONWAKE/tests/controller-browser.mjs
 node tests/presentation-browser.mjs
 node tests/mods-browser.mjs
+node tests/frontier-browser.mjs
 ```
 
-The mod suite exercises the actual workshop, synthetic controller input, custom mission completion, arena progression, isolated saves and cached offline reloads. Presentation checks exercise WebGL and Web Audio. CI preserves browser evidence as a workflow artifact. Synthetic controller checks complement testing with a physical controller.
+The frontier check loads both games from the offline cache, reads back Three.js pixels, launches and cancels a run and checks recovery from context loss. The mod suite exercises the actual workshop, synthetic controller input, custom mission completion, arena progression, isolated saves and cached offline reloads. Presentation checks exercise WebGL and Web Audio. CI preserves browser evidence as a workflow artifact. Synthetic controller checks complement testing with a physical controller.
 
 </details>
 

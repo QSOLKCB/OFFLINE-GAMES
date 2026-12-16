@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {noiseField} from './nebula.js';
 // Cosmetic meshes only: never return these to collision or hardpoint code.
 const cache=new WeakMap();
 export function detailedModel(model,station=false){
@@ -30,21 +31,44 @@ export function detailedModel(model,station=false){
   }
   return pair[slot]={...model,tris:new Float32Array(tris),normals:new Float32Array(normals),colors:new Float32Array(colors),glow:new Float32Array(glow),count:glow.length};
 }
-// Planet texture is baked once per palette + light, at a fixed bounded resolution.
+// Bake coastlines, cloud bands and ice shelves once per palette.
 export function bakePlanet(palette='gas',light=[-.55,.45,.7]){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
-  const ctx=canvas.getContext('2d'),img=ctx.createImageData(256,256),len=Math.hypot(...light)||1,L=light.map(x=>x/len);
-  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-    const nx=(x-127.5)/126,ny=(127.5-y)/126,r2=nx*nx+ny*ny;if(r2>1)continue;const nz=Math.sqrt(1-r2);
-    const swirl=Math.sin(nx*11+Math.sin(ny*17)*1.8+nz*7),fine=Math.sin(nx*91+ny*47+nz*33)*Math.sin(ny*83-nx*23);
+  const canvas=document.createElement('canvas'), size=384;
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size);
+  const len=Math.hypot(...light)||1,L=light.map(x=>x/len);
+  const noise=noiseField(203+palette.charCodeAt(0));
+  const relief=(u,v)=>.48*noise(u,v)+.26*noise(2*u,2*v)+.14*noise(5*u,5*v)+
+    .08*noise(13*u,13*v)+.04*noise(37*u,37*v);
+  const tint=({rust:[.85,.31,.14],ice:[.58,.84,1],violet:[.55,.34,.85]})[palette];
+  const rimColor=palette==='rust' || palette==='gas' ? [1,.57,.27] : [.23,.68,1];
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const nx=(x+.5)*2/size-1,ny=1-(y+.5)*2/size,r2=nx*nx+ny*ny;
+    if(r2>1)continue;
+    const nz=Math.sqrt(1-r2),u=nx*5+nz*2,v=ny*5+nz;
+    const terrain=relief(u,v);
+    const clouds=relief(u*1.6+terrain*2,v*2+terrain*3);
     let c;
     if(palette==='gas'){
-      const bands=.5+.5*Math.sin(ny*49+swirl*1.4),storm=Math.exp(-((nx-.32)**2*85+(ny+.22)**2*250));
-      c=[.52+bands*.28+storm*.15,.38+bands*.28-storm*.16,.29+bands*.24-storm*.13];
-    }else if(palette==='ice')c=[.42+swirl*.12,.63+swirl*.13,.72+swirl*.15];
-    else {const land=Math.sin(nx*9+nz*8)+Math.sin(ny*13-nx*3)+swirl*.6;c=land>.35?[.18,.35,.23]:[.05,.2,.36];const cloud=Math.max(0,Math.sin(ny*29+swirl*3+nz*11)-.55)*.6;c=c.map(v=>v+cloud);}
-    const sun=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]),shade=.055+sun*.95,rim=Math.pow(1-nz,4)*Math.max(.2,sun);
-    const i=(y*256+x)*4;for(let j=0;j<3;j++)img.data[i+j]=Math.min(255,(c[j]*(shade+fine*.025)+rim*[.1,.3,.5][j])*255);img.data[i+3]=Math.min(255,(1-r2)*126*255);
+      const vortex=Math.exp(-((nx-.32)**2*48+(ny+.22)**2*115));
+      const belts=noise(nx*.9,ny*34+clouds*1.4+vortex*3);
+      c=[.45+.37*belts,.28+.4*belts-.15*vortex,.2+.36*belts-.13*vortex];
+    }else if(tint) c=tint.map(v=>v*(.28+terrain*.95));
+    else {
+      const elevation=terrain-(palette==='garden'?.42:.53);
+      const shallow=Math.exp(-Math.abs(elevation)*24);
+      c=elevation>0 ? [.12+terrain*.23,.23+terrain*.29,.16] :
+        [.025,.13+.24*shallow,.29+.23*shallow];
+    }
+    const sun=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);
+    const haze=Math.pow(1-nz,3)*(.19+.81*sun);
+    const cloud=Math.min(.92,Math.max(0,(clouds-.49)*2.9));
+    const i=(y*size+x)*4;
+    for(let j=0;j<3;j++){
+      const surface=c[j]+(1-c[j])*cloud;
+      img.data[i+j]=255*(surface*(.055+sun*.95)+haze*rimColor[j]);
+    }
+    img.data[i+3]=255*Math.min(1,(1-r2)*size/3);
   }
   ctx.putImageData(img,0,0);return canvas;
 }

@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.vagrant_stars { --signal:#76f7df; --rgb:118,247,223; }
+.ironwake { --signal:#ffc477; --rgb:255,196,119; }
+#menu {
+  padding:clamp(22px,6vw,110px);
+  background:linear-gradient(90deg,#020814f5 0%,#030b19cb 28%,transparent 76%),
+             linear-gradient(0deg,#040a14a8,transparent 25%);
+  place-items:safe center start;
+}
+#menu .menu-card {
+  width:min(520px,100%); padding:0; border:0; background:none; box-shadow:none;
+  text-align:left; gap:14px; backdrop-filter:none;
+}
+#menu h1 { font-size:clamp(38px,5.7vw,94px); line-height:.96; font-weight:300; letter-spacing:.025em; text-shadow:0 4px 24px #000a; }
+#menu h1 span { color:var(--signal); font-weight:800; }
+#menu .kicker { color:var(--signal); font:600 11px monospace; letter-spacing:.22em; }
+#menu .kicker::before { content:''; display:inline-block; background:var(--signal); width:32px; height:2px; margin:0 12px 3px 0; }
+#menu .tagline { max-width:400px; font-size:16px; color:#d1dfef; }
+#menu .menu-buttons { display:flex; justify-content:start; gap:8px; max-width:406px; }
+#menu button,#menu .campaign-link,.port-run button { border-radius:3px; background:#09172bee; border:1px solid #637c9c88; }
+#menu .menu-buttons > * { min-width:0; padding:10px 14px; text-align:left; font-size:14px; }
+#menu .menu-buttons .primary, #menu .campaign-link { width:100%; }
+#menu button.primary,.port-run button { color:#081521; background:var(--signal); font-weight:700; }
+#menu button:hover:not(:disabled),#menu .campaign-link:hover,.port-run button:hover { color:white; border-color:var(--signal); background:#264361; }
+#menu .graphics-controls { order:1; margin-top:6px; padding-top:14px; border-top:1px solid #829fbd55; max-width:406px; }
+#menu [data-status] { width:100%; color:#ccd9e8; }
+#menu .small { max-width:400px; color:#afc4da; }
+#menu .small a { color:var(--signal); text-decoration:none; }
+.st-body .port-run { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+  background:linear-gradient(115deg,rgba(var(--rgb),.12),#071320dc); border-left:3px solid var(--signal); }
+.port-run > div { flex:1 1 300px; }
+.port-run h2 { color:var(--signal); }
+.port-run p { font-size:14px; }
+.port-run button { white-space:nowrap; }
+.st-foot { position:sticky; bottom:0; z-index:2; background:#07101df5; padding:10px; }
+@media(max-width:720px) {
+  #menu { background:linear-gradient(90deg,#020814fa,#030b19a3); padding:32px 20px; }
+  #menu .menu-card { gap:10px; }
+  .st-foot .st-saved { display:none; }
+}
