@@ -17,6 +17,7 @@ import {completeMission, failMission, missionOnDock} from './missions.js';
 import {thinkNpc} from './ai.js';
 import {EncounterDirector, AMBIENT_LIMIT, MAX_AMBIENT_GROUP} from './encounters.js';
 
+export const BROADSIDE_MIN = 0.52, BROADSIDE_MAX = 2.62;
 export const AIM_TIME = 1.3, WARP_SPOOL = 2.2, WARP_SPEED = 2400, SENSOR = 5000, DOCK_SPEED = 80, WIDE_CONE = 0.26;
 export const FORE = 0, STARBOARD = 1, AFT = 2, PORT = 3;
 const AMMO = 2 ** 40, WHITE = [1, 1, 1];
@@ -83,7 +84,7 @@ export class World {
   #reset() {
     this.ships = []; this.byId = new Map(); this.shells = []; this.torpedoes = []; this.pickups = [];
     this.target = null; this.dest = null; this.docked = null; this.spawnT = 3; this.groupId = 0; this.ambushT = 6; this.staticDirty = true; this.aim = {side: null, t: 0};
-    this.run = null;
+    this.run = null; this.runResult = null;
     this.encounters = new EncounterDirector(this);
     if (this.player.mission) { this.player.mission.spawned = false; this.player.mission.kills = 0; }
   }
@@ -165,7 +166,7 @@ export class World {
     return s.phase === 'reloading' ? 1 - s.reloadRemaining / b.def.reload : s.ammo / s.magazineSize;
   }
   /** Which broadside bears on a plane direction: 'port', 'star' or null. */
-  sideFor(ship, dir) { const b = this.bearingTo(ship, dir), a = Math.abs(b); return a > 0.52 && a < 2.62 ? (b > 0 ? 'port' : 'star') : null; }
+  sideFor(ship, dir) { const b = this.bearingTo(ship, dir), a = Math.abs(b); return a > BROADSIDE_MIN && a < BROADSIDE_MAX ? (b > 0 ? 'port' : 'star') : null; }
   targetObject() { const s = this.target ? this.byId.get(this.target) : null; return s?.alive ? s : null; }
   leadFor(ship) {
     const me = this.playerShip, gun = me.battery.def;

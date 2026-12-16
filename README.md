@@ -48,6 +48,12 @@ Choose **New captain** or **Continue** in either original game and select **Star
 | VAGRANT STARS | Race through five cyan relay zones in order. Watch your elevation and boost along the straights. Each of the 13 ports has its own course. | 1,200 cr |
 | IRONWAKE | Recover four black boxes at each of five ports. Brake with X or B/Circle and hold inside each buoy at 28 m/s or slower for two continuous seconds. | 2,600 cr |
 
+**Medals and ghosts.** Finish for bronze. In VAGRANT STARS, fly the course in 65 seconds for silver or 50 for gold. In IRONWAKE, the targets are 56 and 48 seconds. Exact ties count. Open **Port records** at the dock to find unfinished routes and compare medals.
+
+Your fastest recorded flight appears as a violet ghost on the next attempt. A negative split means you reached that checkpoint sooner. Each port stores one local path with up to 513 positions. Older time-only records keep their medals and gain a ghost when you match or beat the time. The ghost cannot collide, collect a box or trigger a relay.
+
+**Instruments.** The VAGRANT STARS scanner puts forward at the top. Stems show height relative to the view plane. IRONWAKE shows compass heading and the two battery arcs, which turn amber when ready. The bright course marker is active and the faint one previews the next leg. Boost trails follow turns and respect reduced motion.
+
 Dock after finishing to save your reward and best time. Replay with another hull to beat the record. Docking early, riding a slingway, moving over 3 km from launch, leaving the system or choosing **Pause → End run** cancels the attempt. Free-roam signals wait during a run. Relay sprints defer random hostile formations while the course is active. Civilian traffic, contracts, collision damage and responses to provocation remain active. Mod profiles keep their own activities. Existing captain saves work without conversion.
 
 ## Visuals, CPU play and the new story
@@ -138,10 +144,9 @@ node IRONWAKE/tests/browser-smoke.mjs
 node IRONWAKE/tests/controller-browser.mjs
 node tests/presentation-browser.mjs
 node tests/mods-browser.mjs
-node tests/frontier-browser.mjs
 ```
 
-The frontier check loads both games from the offline cache, reads back Three.js pixels, launches and cancels a run and checks recovery from context loss. The mod suite exercises the actual workshop, synthetic controller input, custom mission completion, arena progression, isolated saves and cached offline reloads. Presentation checks exercise WebGL and Web Audio. CI preserves browser evidence as a workflow artifact. Synthetic controller checks complement testing with a physical controller.
+The presentation script also runs `node tests/frontier-browser.mjs`, which loads both games from the offline cache, reads back Three.js pixels, checks a docked ghost after an offline reload, cancels a replay and checks recovery from context loss. The mod suite exercises the actual workshop, synthetic controller input, custom mission completion, arena progression, isolated saves and cached offline reloads. Presentation checks exercise WebGL and Web Audio. CI preserves browser evidence as a workflow artifact. Synthetic controller checks complement testing with a physical controller.
 
 </details>
 

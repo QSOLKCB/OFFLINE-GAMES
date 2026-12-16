@@ -38,3 +38,11 @@
   #menu .menu-card { gap:10px; }
   .st-foot .st-saved { display:none; }
 }
+.run-tiers { display:flex; flex-wrap:wrap; gap:5px 16px; font:12px/1.7 monospace; }
+.run-tiers strong { color:var(--signal); }
+.port-run .tier-Gold { color:#ffd36c; }
+.port-run .tier-Silver { color:#c6e1f8; }
+.port-run .tier-Bronze { color:#f3ab86; }
+.port-run summary { cursor:pointer; color:#cabbff; font-size:13px; margin-top:6px; }
+.port-run summary:hover { color:white; }
+.port-run table { max-width:520px; font-variant-numeric:tabular-nums; }

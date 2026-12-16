@@ -45,6 +45,33 @@ try {
     await page.click('[data-act="run"]');
     await page.waitForFunction(h=>globalThis[h].world?.run?.elapsed>0,handle);
     assert.equal(await page.evaluate(h=>globalThis[h].world.run.points.length,handle),count);
+    // This fixture checks browser persistence. The simulation suite flies all
+    // 18 courses with helm inputs. Here, advance one tick at a time at each mark.
+    const best=await page.evaluate(async h=>{
+      const {stepRun}=await import('../shared/runs.js');
+      const {world}=globalThis[h], run=world.run, ship=world.playerShip;
+      for (const point of run.points) {
+        ship.body.position=[...point];
+        ship.body.velocity=[0,0,0];
+        for(let tick=0; tick<(run.salvage?120:1); tick++) stepRun(world,1/60);
+      }
+      ship.body.position=[...run.origin];
+      world.use();
+      return world.player.records[run.port];
+    },handle);
+    await page.waitForSelector('.port-run');
+    await page.reload();
+    await backend('cpu');
+    await page.click('[data-three]');
+    await backend('three');
+    await page.click('#btn-continue');
+    await page.click('.port-run summary');
+    assert.equal(await page.locator('.port-run tbody tr').count(),count===5?13:5);
+    assert.ok((await page.locator('.port-run tbody').innerText()).includes((best/1000).toFixed(3)+' s'));
+    await page.click('[data-act="run"]');
+    await page.waitForFunction(h=>globalThis[h].world?.run?.elapsed>0,handle);
+    assert.equal(await page.evaluate(h=>globalThis[h].world.run.ghost.splits.at(-1),handle),best);
+    await backend('three');
     await page.keyboard.press('Escape');
     await page.click('#btn-cancel-run');
     assert.equal(await page.evaluate(h=>globalThis[h].world.run,handle),null);
@@ -52,7 +79,7 @@ try {
     await backend('cpu');
     assert.equal(await page.locator('.gpu-scene').count(),0);
     assert.deepEqual(errors,[]);
-    console.log(game,'offline Three.js, run, cancellation and CPU fallback PASS',lit,'opaque pixels');
+    console.log(game,'offline Three.js, dock, ghost reload, cancellation and CPU fallback PASS',lit,'opaque pixels');
     await context.close();
   }
 } finally {await browser.close();server.close();}

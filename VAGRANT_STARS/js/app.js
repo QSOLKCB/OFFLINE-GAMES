@@ -60,6 +60,7 @@ function setMode(next) {
   for (const [name, node] of Object.entries(overlays)) node.hidden = !((name === 'menu' && next === 'menu') || (name === 'help' && next === 'help') || (name === 'pause' && next === 'paused')
     || (name === 'workshop' && next === 'workshop') || (name === 'fail' && next === 'fail') || (name === 'dead' && next === 'dead') || (name === 'station' && next === 'docked'));
   clock.setPaused(next !== 'flight'); keyboard.clear(); firing = false; pendingMissile = false; last = null;
+  $('pad-status').hidden = next === 'flight' || next === 'map';
   hud.style.visibility = next === 'flight' || next === 'map' ? 'visible' : 'hidden';
   if (next === 'flight' || next === 'map') hud.focus({preventScroll: true});
   else if (document.activeElement === hud) hud.blur();
@@ -80,7 +81,8 @@ const station = new StationUI(overlays.station, {
     cam.q = [...world.playerShip.body.orientation]; mouseFlight = true;
     setMode('flight');
     if (!settings.tips) { tipIndex = 0; tipAt = world.time + 1.5; }
-    say(`Launched from ${BASES[player.base].name}.`, 'good');
+    if (trial) say('W or left stick to accelerate · Shift or LT to boost', 'good');
+    else say(`Launched from ${BASES[player.base].name}.`, 'good');
   },
 });
 function openStation(result = null, welcome = false) {
@@ -100,7 +102,10 @@ function heard(pos, name, base = 1, range = 1900, rate = 1) {
 function drainEvents() {
   for (const e of world.events) {
     switch (e.type) {
-      case 'checkpoint': audio.play(world.run ? 'click' : 'dock', {gain: 0.7}); break;
+      case 'checkpoint':
+        if (world.run) audio.play('mark', {gain: 0.65, rate: 2 ** ((world.run.index-1)/6)});
+        else audio.play('dock', {gain: 0.7});
+        break;
       case 'msg':
         say(e.text, e.tone, e.from ?? null);
         if (e.tone === 'warn' && performance.now() - lastAlert > 1500) { lastAlert = performance.now(); audio.play('alert', {gain: 0.5}); }
@@ -321,7 +326,7 @@ function frame(now) {
 
   for (const m of messages) m.ttl -= seconds;
   while (messages.length && messages[0].ttl <= 0) messages.shift();
-  if (mode === 'flight' && !settings.tips && tipIndex < TIPS.length && world.time >= tipAt) {
+  if (mode === 'flight' && !world.run && !settings.tips && tipIndex < TIPS.length && world.time >= tipAt) {
     say(TIPS[tipIndex++], 'comm', 'Flight school'); tipAt = world.time + 9;
     if (tipIndex >= TIPS.length) { settings.tips = true; saveSettings(); }
   }

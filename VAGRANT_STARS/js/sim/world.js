@@ -145,7 +145,7 @@ export class World {
     this.system = SYSTEMS[systemId]; this.sector = buildSector(this.system);
     this.ships = []; this.byId = new Map(); this.shots = new ProjectileSystem({capacity: 320}); this.bolts = new Map();
     this.missiles = []; this.loot = []; this.target = null; this.auto = null; this.jump = null; this.docked = null;
-    this.run = null;
+    this.run = null; this.runResult = null;
     this.encounters = new EncounterDirector(this);
     this.spawnT = 2; this.tractorT = 0; this.groupId = 0; this.hazardT = 0;
     p.system = systemId; p.visited[systemId] = true;

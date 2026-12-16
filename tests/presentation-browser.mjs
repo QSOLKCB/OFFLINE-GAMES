@@ -100,3 +100,6 @@ try {
 await import('./visual-overhaul-browser.mjs');
 
 await import('./render-regressions-browser.mjs');
+
+// Cover service-worker-only launches and the docked ghost on the CI path.
+await import('./frontier-browser.mjs');
