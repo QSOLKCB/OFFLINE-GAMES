@@ -30,7 +30,7 @@ export function startRun(world) {
   run.points = layout.map(([ahead,right,up]) => [
     origin[0] + f[0]*ahead - f[2]*right*side, origin[1] + up*climb,
     origin[2] + f[2]*ahead + f[0]*right*side]);
-  world.run = {...run, index:0, elapsed:0, hold:0, radius:run.salvage ? 165 : 115};
+  world.run = {...run, origin:[...origin], index:0, elapsed:0, hold:0, radius:run.salvage ? 165 : 115};
 }
 
 // Adapted from Free-Vector src/contact.js. Stable entry root using scalar
@@ -52,13 +52,18 @@ export function stepRun(world, dt) {
   const run=world.run, ship=world.playerShip;
   if (!run || world.docked || world.over || !ship.alive) return;
   const pos=ship.body.position, target=run.points[run.index];
+  if (ship.lane || distanceTo(pos,run.origin)>3000) {
+    world.run=null;
+    world.note('Left the course. Run cancelled.', 'warn');
+    return;
+  }
   run.elapsed+=dt;
   if (run.salvage) {
     const steady=distanceTo(pos,target)<=run.radius && Math.hypot(...ship.body.velocity)<=MAX_DRIFT;
     run.hold=steady ? run.hold+dt : 0;
     if (run.hold+1e-9<HOLD_SECONDS) return;
     run.hold=0;
-  } else if (ship.lane || !crossed(ship.prevPos,pos,target,run.radius)) return;
+  } else if (!crossed(ship.prevPos,pos,target,run.radius)) return;
   run.index++;
   world.events.push({type:'checkpoint'});
   if (run.index<run.points.length) return;

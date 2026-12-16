@@ -9,7 +9,7 @@ export function runCard(player, ports) {
   const task = salvage ? 'Brake inside each of four amber buoys. Hold at or below '+MAX_DRIFT+' m/s for '+HOLD_SECONDS+' seconds.'
     : 'Fly through five cyan relay zones in sequence. Use afterburners on the straights.';
   return `<section class="card port-run"><div><h2>${name} · ${done}/${total} ports</h2>
-    <p>${task} Dock to save. ${prize}.</p></div>
+    <p>${task} Stay within 3 km of launch. Dock to save. ${prize}.</p></div>
     <button data-act="run">${best ? 'Beat record' : 'Start run'} ▸</button></section>`;
 }
 

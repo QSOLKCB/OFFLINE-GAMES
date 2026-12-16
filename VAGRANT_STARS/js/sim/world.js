@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import {stepRun} from '../../../shared/runs.js';
+import {startRun, stepRun} from '../../../shared/runs.js';
 import {mods} from '../mod-api.js';
 // The live star system: flight, combat, traffic, gates and slingways. Pure simulation.
 // Built on VANILLAJS flight / collision / projectiles / lead-solver / interactions.
@@ -140,7 +140,7 @@ export class World {
   }
 
   // Setup ------------------------------------------------------------------------------------
-  enterSystem(systemId, {base = null, fromSystem = null} = {}) {
+  enterSystem(systemId, {base = null, fromSystem = null, trial = false} = {}) {
     const p = this.player;
     this.system = SYSTEMS[systemId]; this.sector = buildSector(this.system);
     this.ships = []; this.byId = new Map(); this.shots = new ProjectileSystem({capacity: 320}); this.bolts = new Map();
@@ -162,6 +162,7 @@ export class World {
     this.playerShip = this.#makeShip({hullId: p.hull, faction: 'player', name: 'You', guns: p.guns.filter(Boolean), shield: p.shield,
       launcher: p.launcher, ammo: p.ammo, pos, q: lookQuat(forward), isPlayer: true, skill: 1, tier: 0});
     this.playerShip.hp = clamp(p.hp, 1, hull.hp); this.playerShip.body.velocity = forward.map(v => v * speed); this.playerShip.throttle = speed ? 0.8 : 0;
+    if (trial) startRun(this);
     this.events.push({type: 'system', id: systemId});
     if (this.traffic) for (let i = 0; i < 2; i++) this.#spawnTraffic(1400 + this.rng() * 1600);
     mods.startWorld(this);
@@ -393,7 +394,7 @@ export class World {
     this.syncPlayer(); p.base = poi.id; p.board++; this.docked = poi.id; this.run = null;
     this.events.push({type: 'dock', base: poi.id, result: missionOnDock(p, poi.id)});
   }
-  launch() { if (this.over) return; this.enterSystem(this.player.system, {base: this.player.base}); this.events.push({type: 'launch'}); }
+  launch(trial = false) { if (this.over) return; this.enterSystem(this.player.system, {base: this.player.base, trial}); this.events.push({type: 'launch'}); }
 
   #enterLane(ship, ring) {
     const lane = ring.lane, last = lane.rings.length - 1, index = lane.rings.indexOf(ring);
@@ -823,6 +824,9 @@ export class World {
       : FACTIONS[f].outlaw && patrolled ? (sys.danger < 3 ? 0.08 : 0.35) : 1)]);
     let roll = r() * weights.reduce((s, [, w]) => s + w, 0), faction = weights[0][0];
     for (const [f, w] of weights) { roll -= w; if (roll <= 0) { faction = f; break; } }
+    // A timed relay is a local event. Defer hostile random formations only.
+    // Contracts, provocation and collision damage retain their normal rules.
+    if (this.run && (FACTIONS[faction].outlaw || this.player.rep[faction] < HOSTILE_REP)) return;
     const a = r() * Math.PI * 2, pos = [me[0] + Math.cos(a) * range, me[1] + (r() - 0.5) * 500, me[2] + Math.sin(a) * range];
     const places = this.sector.pois.filter(p => p.type !== 'ring'), place = () => places[Math.floor(r() * places.length)];
     const tierFor = bias => clamp(Math.round(sys.danger * 0.8 + bias + r() * 0.9 - 0.3), 1, 5);

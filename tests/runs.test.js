@@ -33,13 +33,17 @@ for(const [Game,ports,career] of [[Fighter,BASES,pilot],[Warship,STATIONS,captai
     const p=career.newPlayer(44);
     if (salvage) p.station=id;
     else {p.base=id;p.system=port.system;}
-    const world=new Game(p,{traffic:false}), ship=world.playerShip;
-    const before=p.credits;
-    startRun(world);
+    const world=new Game(p,{traffic:true});
+    if (!salvage) world.launch(true);
+    else { world.launch(); startRun(world); }
+    const ship=world.playerShip;
+    let before, earned;
     const route=world.run;
     assert.equal(route.port,id);
     // Only use the real helm inputs. No teleport, collision override or direct velocity writes.
     for(let i=0;world.run && i<60*145;i++){
+      // Automatic turrets can collect unrelated bounties en route.
+      before=p.credits; earned=p.stats.earned;
       const delta=route.points[route.index].map((x,j)=>x-ship.body.position[j]);
       const d=Math.hypot(...delta), direction=delta.map(v=>v/(d||1));
       if (salvage) {
@@ -52,7 +56,7 @@ for(const [Game,ports,career] of [[Fighter,BASES,pilot],[Warship,STATIONS,captai
     assert.equal(route.index,route.points.length);
     assert.equal(world.run,null);
     assert.equal(p.credits,before+route.reward);
-    assert.equal(p.stats.earned,route.reward);
+    assert.equal(p.stats.earned,earned+route.reward);
     assert.equal(p.records[id],Math.round(route.elapsed*1000));
     assert.deepEqual(career.sanitizeSave(JSON.stringify(p)).records,p.records);
     assert.equal(offer(p).reward,0);
@@ -83,4 +87,19 @@ test('salvage requires uninterrupted low drift and resets when leaving the zone'
   ship.body.position[0]+=run.radius+1;stepRun(world,.1);
   assert.equal(run.hold,0);
   assert.equal(run.index,0);
+});
+
+test('a relay defers random enemies only inside the local course',()=>{
+  const p=pilot.newPlayer(44);
+  p.system=BASES.reliquary.system;p.base='reliquary';
+  const world=new Fighter(p);
+  world.launch(true);
+  const ship=world.playerShip;
+  assert.ok(world.ships.every(s=>!world.hostile(s,ship)));
+  ship.body.position[0]+=3100;
+  world.step(1/60);
+  assert.equal(world.run,null);
+  assert.equal(p.records,undefined);
+  for(let i=0;i<60*60 && !world.ships.some(s=>world.hostile(s,ship));i++) world.step(1/60);
+  assert.ok(world.ships.some(s=>world.hostile(s,ship)));
 });

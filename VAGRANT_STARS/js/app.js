@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {drawRun} from '../../shared/run-display.js';
 import {showcase} from '../../shared/showcase.js';
-import {startRun} from '../../shared/runs.js';
 import {activateMods, mods, packs} from './modding.js';
 import {mountModMenu} from './mod-menu.js';
 // VAGRANT STARS application shell: input, fixed-step loop, camera, sound and screens.
@@ -75,7 +74,9 @@ const loadSave = () => sanitizeSave(store.get(SAVE_KEY));
 const station = new StationUI(overlays.station, {
   onChange: save, sound: name => audio.play(name, {gain: 0.6}),
   onLaunch(trial = false) {
-    save(); world.launch(); if (trial) { cursor = null; startRun(world); } drainEvents(); messages.length = 0;
+    save();
+    if (trial) cursor = null;
+    world.launch(trial); drainEvents(); messages.length = 0;
     cam.q = [...world.playerShip.body.orientation]; mouseFlight = true;
     setMode('flight');
     if (!settings.tips) { tipIndex = 0; tipAt = world.time + 1.5; }

@@ -48,7 +48,7 @@ Choose **New captain** or **Continue** in either original game and select **Star
 | VAGRANT STARS | Race through five cyan relay zones in order. Watch your elevation and boost along the straights. Each of the 13 ports has its own course. | 1,200 cr |
 | IRONWAKE | Recover four black boxes at each of five ports. Brake with X or B/Circle and hold inside each buoy at 28 m/s or slower for two continuous seconds. | 2,600 cr |
 
-Dock after finishing to save your reward and best time. Replay with another hull to beat the record. Docking early, leaving the system or choosing **Pause → End run** cancels the attempt. Free-roam signals wait during a run. Existing contracts and ambient traffic stay active. Mod profiles keep their own activities. Existing captain saves work without conversion.
+Dock after finishing to save your reward and best time. Replay with another hull to beat the record. Docking early, riding a slingway, moving over 3 km from launch, leaving the system or choosing **Pause → End run** cancels the attempt. Free-roam signals wait during a run. Relay sprints defer random hostile formations while the course is active. Civilian traffic, contracts, collision damage and responses to provocation remain active. Mod profiles keep their own activities. Existing captain saves work without conversion.
 
 ## Visuals, CPU play and the new story
 
