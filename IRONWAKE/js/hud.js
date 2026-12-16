@@ -3,7 +3,8 @@
 import {FACTIONS, SECTOR, GOODS, HULLS, marketEvent} from './sim/data.js';
 import {cargoUsed, levelOf, dayOf} from './sim/player.js';
 import {missionObjective} from './sim/missions.js';
-import {headingOf, WARP_SPOOL, DOCK_SPEED} from './sim/world.js';
+import {ghostAt} from '../../shared/flight-log.js';
+import {BROADSIDE_MIN, BROADSIDE_MAX, headingOf, WARP_SPOOL, DOCK_SPEED} from './sim/world.js';
 
 const C = {hostile: '#ff5a4a', neutral: '#d5e0ee', friendly: '#5fe08a', port: '#7fc8ff', way: '#c58cff', loot: '#ffd24a', dim: 'rgba(160,190,220,.6)', panel: 'rgba(6,14,24,.64)', line: 'rgba(120,190,255,.5)', gold: '#ffd27a'};
 const FONT = '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
@@ -63,6 +64,7 @@ export function drawHud(ctx, w, h, world, scene, ui) {
   // Ports, course and contract markers.
   for (const s of world.sector.stations) {
     const pt = scene.project(s.pos, w, h), d = range(s.pos[0], s.pos[2]), chosen = dest?.station === s;
+    if (world.run && !chosen) continue;
     if (!onScreen(pt, w, h)) { if (chosen) { const e = edgeArrow(ctx, w, h, projectAny(scene, s.pos, w, h).p, !pt, C.port); label(ctx, fmtDist(d), e.x, e.y + 22, C.port, 11); } continue; }
     const color = world.stationHostile(s) ? C.hostile : C.port;
     diamond(ctx, pt.x, pt.y, chosen ? 9 : 5, color); if (chosen) bracket(ctx, pt.x, pt.y, 16, color, 2);
@@ -97,7 +99,7 @@ export function drawHud(ctx, w, h, world, scene, ui) {
   // Gunnery prompt at the view centre.
   const aim = world.aim, cx = w / 2, cy = h / 2, side = aim.bearing;
   ctx.strokeStyle = aim.side ? (aim.t >= 1 ? '#fff2a8' : '#ffc27a') : 'rgba(190,230,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, aim.side ? 18 - aim.t * 10 : 6, 0, 7); ctx.stroke();
-  if (me.warp.state === 'off') {
+  if (me.warp.state === 'off' && (!world.run || aim.side)) {
     const sideName = side === 'port' ? 'PORT' : side === 'star' ? 'STARBOARD' : null;
     const text = aim.side ? `${sideName} BATTERY ${aim.t >= 1 ? '— STEADY, RELEASE TO FIRE' : `STEADYING ${Math.round(aim.t * 100)}%`}`
       : !sideName ? 'NO BEARING — look to port or starboard' : world.batteryReady(me, side) ? `${sideName} BATTERY READY` : `${sideName} BATTERY RELOADING`;
@@ -123,7 +125,7 @@ export function drawHud(ctx, w, h, world, scene, ui) {
   const field = world.fieldAt(at[0], at[2]);
   label(ctx, `${fmtCr(p.credits)}   Hold ${cargoUsed(p)}/${HULLS[p.hull].cargo}   Rank ${levelOf(p)}${field ? `   ${field.name}` : ''}`, 18, 44, C.neutral, 12, 'left');
   const objective = missionObjective(p) ?? world.mod?.objective ?? world.encounters.objective(); let ty = 64;
-  if (objective) { label(ctx, `◆ ${objective}`, 18, ty, C.way, 12, 'left'); ty += 18; }
+  if (objective && !world.run) { label(ctx, `◆ ${objective}`, 18, ty, C.way, 12, 'left'); ty += 18; }
   if (dest) label(ctx, `➤ Course: ${dest.label}  ${fmtDist(range(dest.pos[0], dest.pos[1]))}   [${ui.controller ? 'RB / R1' : 'J'}] warp`, 18, ty, C.port, 12, 'left');
 
   // Radar (top right): view-up, so what you see ahead is at the top.
@@ -135,8 +137,23 @@ export function drawHud(ctx, w, h, world, scene, ui) {
   for (const s of world.sector.stations) blip(s.pos[0], s.pos[2], (x, y) => { ctx.fillStyle = dest?.station === s ? '#fff' : C.port; ctx.fillRect(x - 3, y - 3, 6, 6); }, dest?.station === s);
   if (way && !way.station) blip(way.pos[0], way.pos[1], (x, y) => diamond(ctx, x, y, 4, C.way, true), true);
   for (const c of contacts) blip(c.ship.body.position[0], c.ship.body.position[2], (x, y) => { const r = c.ship.kind === 'craft' ? 1.5 : 3; ctx.fillStyle = C[c.attitude]; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); if (target === c.ship) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(x - 5, y - 5, 10, 10); } });
+  if (world.run) {
+    const run=world.run, point=run.points[run.index], next=run.points[run.index+1], ghost=ghostAt(run);
+    if (next) blip(next[0],next[2],(x,y)=>diamond(ctx,x,y,4,'#da9347'),true);
+    if (ghost) blip(ghost[0],ghost[2],(x,y)=>diamond(ctx,x,y,4,'#c9a2ff',true));
+    blip(point[0],point[2],(x,y)=>diamond(ctx,x,y,6,C.gold,true),true);
+  }
+  ctx.save();
+  ctx.translate(rx,ry);ctx.rotate(ui.camYaw-headingOf(me)-Math.PI/2);
+  for (const [bank,sign] of [['port',-1],['star',1]]) {
+    ctx.strokeStyle=world.batteryReady(me,bank)?'#ffc477':'#748298';
+    ctx.lineWidth=aim.side===bank?5:2;
+    ctx.beginPath();ctx.arc(0,0,rr+4,sign*BROADSIDE_MIN,sign*BROADSIDE_MAX,sign<0);ctx.stroke();
+  }
+  ctx.restore();
   ctx.save(); ctx.translate(rx, ry); ctx.rotate(ui.camYaw - headingOf(me)); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.restore();
-  label(ctx, '2.4 km', rx, ry + rr + 18, C.dim, 10);
+  const heading=(Math.round(-headingOf(me)*180/Math.PI)%360+360)%360;
+  label(ctx, 'HDG '+String(heading).padStart(3,'0')+'°    /    2.4 km', rx, ry + rr + 18, '#c1d4ec', 10);
 
   // Target panel (below the radar).
   if (target) {
@@ -156,8 +173,8 @@ export function drawHud(ctx, w, h, world, scene, ui) {
     ctx.globalAlpha = 1; my += 17;
   }
   const port = world.sector.stations.find(s => range(s.pos[0], s.pos[2]) <= s.useRange);
-  if (port && me.warp.state === 'off') label(ctx, world.stationHostile(port) ? `${port.name} will not receive you` : speed > DOCK_SPEED ? `Slow below ${DOCK_SPEED} m/s to dock at ${port.name}` : `Press ${ui.controller ? 'A / Cross' : 'F'} to dock at ${port.name}`, cx, by - 14, '#bfe6ff', 12, 'center', '600');
-  if (ui.hint) label(ctx, ui.hint, cx, 28, '#bfe6ff', 12);
+  if (port && !world.run && me.warp.state === 'off') label(ctx, world.stationHostile(port) ? `${port.name} will not receive you` : speed > DOCK_SPEED ? `Slow below ${DOCK_SPEED} m/s to dock at ${port.name}` : `Press ${ui.controller ? 'A / Cross' : 'F'} to dock at ${port.name}`, cx, by - 14, '#bfe6ff', 12, 'center', '600');
+  if (ui.hint && !world.run && !(world.runResult?.until>world.time)) label(ctx, ui.hint, cx, 28, '#bfe6ff', 12);
 }
 
 // Sector chart --------------------------------------------------------------------------------

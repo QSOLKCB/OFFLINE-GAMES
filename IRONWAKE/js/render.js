@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import {EngineWake} from '../../shared/wake.js';
+import {drawCourse} from '../../shared/course.js';
 import {detailedModel} from '../../shared/surface-detail.js';
 // Scene presentation for IRONWAKE on the VANILLAJS render-webgl module.
 // The module draws world-space coloured vertices with one camera, so every object is
@@ -38,6 +40,7 @@ export class Scene {
     this.dust = Array.from({length: 150}, () => [rng() * 300, rng() * 300, rng() * 300]);
     this.cam = {pos: [0, 0, 0], q: [0, 0, 0, 1]}; this.right = [1, 0, 0]; this.up = [0, 1, 0]; this.vp = null; this.light = [0, 1, 0];
     this.tint = [1, 1, 1]; this.time = 0;
+    this.wake = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : new EngineWake();
   }
 
   /** Build the static sky: stars and nebula clouds. */
@@ -238,10 +241,14 @@ export class Scene {
       this.#model(model, pose.pos, pose.q, 1, ship.flash * 1.4);
       const speed = Math.hypot(ship.body.velocity[0], ship.body.velocity[2]), power = ship.warp.state === 'on' ? 3.2 : ship.boosting ? 1.9 : 0.25 + Math.min(1, speed / ship.speed) * 0.85;
       const flick = 0.86 + 0.14 * Math.sin(this.time * 38 + ship.id), hot = ship.warp.state !== 'off' ? [0.55, 0.8, 1] : ship.boosting ? [1, 0.75, 0.45] : [0.45, 0.7, 1];
+      const outlets = ship.isPlayer && this.wake && !cam.showcase ? [] : null;
       for (const e of model.engines) {
         const a = rotate(pose.q, [e[0], e[1], e[2]]).map((v, i) => v + pose.pos[i]), b = rotate(pose.q, [e[0], e[1], e[2] + e[3] * 6.5 * power * flick]).map((v, i) => v + pose.pos[i]);
         this.#beam(a, b, e[3] * 0.9, hot, [0, 0, 0]); this.#disc(a, e[3] * 1.9, hot.map(v => v * 0.8));
+        outlets?.push(a);
       }
+      if (outlets) this.wake.draw(ship,world.time,outlets,cam.pos,this.fwd,
+        (a,b,width,ca,cb) => this.#beam(a,b,width,ca,cb));
       if (ship.deflect?.active) { const k = 0.5 + 0.2 * Math.sin(this.time * 22); this.#ring(pose.pos, ship.radius * 1.75, [0.2 * k, 0.75 * k, 0.66 * k], 28); this.#disc(pose.pos, ship.radius * 1.5, [0.02, 0.1, 0.09], null, 20); }
       else if (ship.sinceHit < 0.3 && ship.flash <= 0) this.#ring(pose.pos, ship.radius * 1.5, [0.1, 0.24, 0.6].map(v => v * (0.3 - ship.sinceHit) * 2.4), 24);
       if (ship.warp.state === 'spool') this.#ring(pose.pos, ship.radius * (3.2 - ship.warp.t), [0.2, 0.5, 0.9], 18);
@@ -299,12 +306,10 @@ export class Scene {
 
     // Draw passes.
     if (world.run && !world.docked) {
-      const {points, index, salvage} = world.run;
-      const color = salvage ? [1, .52, .12] : [.18, 1, .89];
-      const point = points[index];
-      this.#disc(point, 24, color.map(x => x * (.35 + blink * .3)));
-      this.#disc(point, 7, color);
-      if (points[index + 1]) this.#disc(points[index + 1], 12, color.map(x => x * .32));
+      drawCourse(world.run, cam.pos, (a,b,width,color) => {
+        const far = Math.hypot(a[0]-cam.pos[0],a[1]-cam.pos[1],a[2]-cam.pos[2]) > NEAR_LIMIT-90;
+        this.#beam(a,b,width,color,color,far ? this.farGlow : this.nearGlow,far ? FAR_SCALE : 1);
+      }, (p,radius,color) => this.#disc(p,radius,color), world.playerShip.body.position);
     }
     r.begin([0, 0, 0], cam.q, {fog: 0});
     this.vp = multiplyMatrices(perspective(FOV, this.canvas.width / this.canvas.height), viewMatrix([0, 0, 0], cam.q));

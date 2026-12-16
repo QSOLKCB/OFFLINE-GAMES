@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Optional port trials. Keep the in-flight route out of the dock save.
+import {newLog, recordPosition, medal} from './flight-log.js';
 import {rotate, seededRandom} from '../VAGRANT_STARS/vendor/vanillajs/modules/math/index.js';
 
 export function validRecords(records, ports) {
@@ -30,7 +31,8 @@ export function startRun(world) {
   run.points = layout.map(([ahead,right,up]) => [
     origin[0] + f[0]*ahead - f[2]*right*side, origin[1] + up*climb,
     origin[2] + f[2]*ahead + f[0]*right*side]);
-  world.run = {...run, origin:[...origin], index:0, elapsed:0, hold:0, radius:run.salvage ? 165 : 115};
+  world.runResult = null;
+  world.run = {...run, log:newLog(), ghost:world.player.flightLogs?.[run.port], origin:[...origin], index:0, elapsed:0, hold:0, radius:run.salvage ? 165 : 115};
 }
 
 // Adapted from Free-Vector src/contact.js. Stable entry root using scalar
@@ -58,19 +60,28 @@ export function stepRun(world, dt) {
     return;
   }
   run.elapsed+=dt;
+  recordPosition(run,pos);
   if (run.salvage) {
     const steady=distanceTo(pos,target)<=run.radius && Math.hypot(...ship.body.velocity)<=MAX_DRIFT;
     run.hold=steady ? run.hold+dt : 0;
     if (run.hold+1e-9<HOLD_SECONDS) return;
     run.hold=0;
   } else if (!crossed(ship.prevPos,pos,target,run.radius)) return;
+  const ms=Math.max(1,Math.round(run.elapsed*1000));
+  run.log.splits.push(ms);
   run.index++;
   world.events.push({type:'checkpoint'});
   if (run.index<run.points.length) return;
   world.run=null;
-  const p=world.player, ms=Math.max(1,Math.round(run.elapsed*1000));
+  const p=world.player;
   p.records ??= {};
-  p.records[run.port]=Math.min(ms,run.best ?? Infinity);
+  if (!run.best || ms<run.best || (ms===run.best && !run.ghost)) {
+    recordPosition(run,pos,true);
+    p.records[run.port]=ms;
+    p.flightLogs ??= {};
+    p.flightLogs[run.port]=run.log;
+  }
+  world.runResult={ms, best:run.best, medal:medal(ms,run.salvage), until:world.time+7};
   p.credits+=run.reward;
   p.stats.earned+=run.reward;
   const result=run.reward ? '+'+run.reward+' cr' : ms<run.best ? 'New record' : 'Best '+(run.best/1000).toFixed(2)+' s';

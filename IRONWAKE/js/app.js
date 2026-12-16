@@ -68,6 +68,7 @@ function setMode(next) {
     || (name === 'workshop' && next === 'workshop') || (name === 'fail' && next === 'fail') || (name === 'dead' && next === 'dead') || (name === 'station' && next === 'docked'));
   clock.setPaused(next !== 'flight'); keyboard.clear(); pendingTorpedo = false; triggerHeld = false; last = null;
   if (next !== 'flight') look.release();
+  $('pad-status').hidden = next === 'flight' || next === 'map';
   hud.style.visibility = next === 'flight' || next === 'map' ? 'visible' : 'hidden';
   hud.style.cursor = next === 'map' ? 'default' : 'crosshair';
   if (next === 'flight' || next === 'map') hud.focus({preventScroll: true}); else if (document.activeElement === hud) hud.blur();
@@ -82,7 +83,8 @@ const station = new StationUI(overlays.station, {
     save(); world.launch(); if (trial) startRun(world); drainEvents(); messages.length = 0; view3.rel = 0; view3.pitch = 0.42;
     setMode('flight'); castOff = world.time;
     if (!settings.tips) { tipIndex = 0; tipAt = world.time + 1.5; }
-    say(`Cast off from ${STATIONS[player.station].name}.`, 'good');
+    if (trial) say('W or left stick to accelerate · X or B to brake', 'good');
+    else say(`Cast off from ${STATIONS[player.station].name}.`, 'good');
   },
 });
 function openStation(result = null, welcome = false) { save(); station.open(player, player.station, result, welcome); setMode('docked'); }
@@ -99,7 +101,10 @@ function heard(pos, name, base = 1, range = 2600, rate = 1) {
 function drainEvents() {
   for (const e of world.events) {
     switch (e.type) {
-      case 'checkpoint': audio.play(world.run ? 'click' : 'dock', {gain: 0.7}); break;
+      case 'checkpoint':
+        if (world.run) audio.play('mark', {gain: 0.65, rate: 2 ** ((world.run.index-1)/6)});
+        else audio.play('dock', {gain: 0.7});
+        break;
       case 'msg':
         say(e.text, e.tone, e.from ?? null);
         if (e.tone === 'warn' && performance.now() - lastAlert > 1500) { lastAlert = performance.now(); audio.play('alert', {gain: 0.5}); }
@@ -314,7 +319,7 @@ function frame(now) {
 
   for (const m of messages) m.ttl -= seconds;
   while (messages.length && messages[0].ttl <= 0) messages.shift();
-  if (mode === 'flight' && !settings.tips && tipIndex < TIPS.length && world.time >= tipAt) {
+  if (mode === 'flight' && !world.run && !settings.tips && tipIndex < TIPS.length && world.time >= tipAt) {
     say(TIPS[tipIndex++], 'comm', 'First mate'); tipAt = world.time + 10;
     if (tipIndex >= TIPS.length) { settings.tips = true; saveSettings(); }
   }

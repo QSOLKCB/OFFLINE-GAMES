@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {validLogs} from '../../../shared/flight-log.js';
 import {validRecords} from '../../../shared/runs.js';
 import {mods} from '../mod-api.js';
 // Captain state, trading, outfitting and save validation. Pure: no DOM, clock or storage.
@@ -177,7 +178,7 @@ export function sanitizeSave(raw) {
     if (s.mission !== null && (typeof s.mission !== 'object' || (!['bounty', 'courier'].includes(s.mission.kind) && !mods.custom(s.mission.kind)) || !SYSTEMS[s.mission.system])) return null;
     if (cargoUsed(s) > hull.cargo) return null;
     if (s.patrols === undefined) s.patrols = 0; // migrate existing v1 saves
-    if (!validRecords(s.records, BASES) || !int(s.patrols)) return null;
+    if (!validRecords(s.records, BASES) || !validLogs(s.flightLogs, s.records, false) || !int(s.patrols)) return null;
     if (!mods.validSave(s) || !mods.validMission(s.mission)) return null;
     return s;
   } catch { return null; }

@@ -3,7 +3,8 @@
 import {FACTIONS, SYSTEMS, GOODS, routeBetween} from './sim/data.js';
 import {cargoUsed, levelOf} from './sim/player.js';
 import {missionObjective} from './sim/missions.js';
-import {CRUISE_CHARGE} from './sim/world.js';
+import {ghostAt} from '../../shared/flight-log.js';
+import {CRUISE_CHARGE, SENSOR} from './sim/world.js';
 
 const C = {hostile: '#ff5a4a', neutral: '#d5e0ee', friendly: '#5fe08a', poi: '#7fc8ff', way: '#c58cff', loot: '#ffd24a', dim: 'rgba(160,190,220,.55)', panel: 'rgba(6,14,24,.62)', line: 'rgba(120,190,255,.5)'};
 const FONT = '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
@@ -48,6 +49,44 @@ function projectAny(scene, pos, w, h) {
   return {p: scene.project(mirror, w, h) ?? {x: w / 2, y: h}, behind: true};
 }
 
+// View-relative scope. A stem projects each blip onto the ship's flight plane.
+function scanner(ctx, w, scene, me, contacts, target, way, run) {
+  const x=w-117, y=105, radius=88, range=run ? 2400 : SENSOR;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.fillStyle=C.panel;ctx.strokeStyle=C.line;ctx.lineWidth=1;
+  ctx.beginPath();ctx.ellipse(0,0,radius+13,81,0,0,7);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(130,210,241,.35)';
+  for (const r of [radius,radius*.5]) {
+    ctx.beginPath();ctx.ellipse(0,0,r,r*.59,0,0,7);ctx.stroke();
+  }
+  ctx.beginPath();ctx.moveTo(-radius,0);ctx.lineTo(radius,0);
+  ctx.moveTo(0,52);ctx.lineTo(0,-52);ctx.moveTo(-42,-45);ctx.lineTo(0,0);ctx.lineTo(42,-45);ctx.stroke();
+  label(ctx,'AHEAD',0,-61,'#abcbdf',10);
+  label(ctx,fmtDist(range)+'   /   '+contacts.length+' contacts',0,72,'#abcbdf',10);
+  const plot=(pos,color,selected=false,mark=false)=>{
+    const k=radius/Math.max(range,dist3(me,pos));
+    const dot=axis=>axis.reduce((sum,n,i)=>sum+n*(pos[i]-me[i]),0)*k;
+    const u=dot(scene.right), v=-dot(scene.fwd)*.59, z=v-dot(scene.up)*.5;
+    ctx.strokeStyle=color;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(u,z);ctx.stroke();
+    if (mark) diamond(ctx,u,z,5,color,true);
+    else {ctx.fillStyle=color;ctx.fillRect(u-2.5,z-2.5,5,5);}
+    if (selected) bracket(ctx,u,z,7,'#fff');
+  };
+  for (const c of contacts) plot(c.ship.body.position,C[c.attitude],target===c.ship);
+  if (target?.pos) plot(target.pos,C.poi,true,true);
+  if (way) plot(way.pos,C.way,false,true);
+  if (run) {
+    const ghost=ghostAt(run);
+    if (ghost) plot(ghost,'#be90ff');
+    plot(run.points[run.index],'#65ffec',false,true);
+  }
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(-5,5);
+  ctx.lineTo(0,3);ctx.lineTo(5,5);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
 export function drawHud(ctx, w, h, world, scene, ui) {
   ctx.clearRect(0, 0, w, h);
   const p = world.player, me = world.playerShip, mePos = me.body.position, target = world.targetObject();
@@ -56,7 +95,7 @@ export function drawHud(ctx, w, h, world, scene, ui) {
   // Places.
   for (const poi of world.sector.pois) {
     const selected = target === poi, d = dist3(mePos, poi.pos);
-    if (poi.minor && !selected) continue;
+    if ((world.run || poi.minor) && !selected) continue;
     if (poi.type === 'ring' && !selected && d > 7000) continue;
     const s = scene.project(poi.pos, w, h);
     if (!onScreen(s, w, h)) continue;
@@ -131,12 +170,12 @@ export function drawHud(ctx, w, h, world, scene, ui) {
   const zone = world.zoneAt(mePos, 'nebula') ?? world.zoneAt(mePos, 'rocks');
   label(ctx, `${fmtCr(p.credits)}   Cargo ${cargoUsed(p)}/${me.hull.cargo}   Rank ${levelOf(p)}${zone ? `   ${zone.name}` : ''}`, 18, 44, C.neutral, 12, 'left');
   const objective = missionObjective(p) ?? world.mod?.objective ?? world.encounters.objective();
-  if (objective) label(ctx, `◆ ${objective}`, 18, 64, C.way, 12, 'left');
+  if (objective && !world.run) label(ctx, `◆ ${objective}`, 18, 64, C.way, 12, 'left');
 
   // Contacts list (top right).
-  let ly = 26;
-  label(ctx, 'CONTACTS', w - 18, ly, C.dim, 10, 'right');
-  for (const c of contacts.slice(0, 8)) {
+  scanner(ctx,w,scene,mePos,contacts,target,way,world.run);
+  let ly = 202;
+  for (const c of contacts.slice(0, Math.min(8, Math.max(0, Math.floor((h-315)/16))))) {
     ly += 16; const selected = target === c.ship;
     label(ctx, `${selected ? '▶ ' : ''}${FACTIONS[c.ship.faction].short} ${c.ship.hull.name}  ${fmtDist(c.dist)}`, w - 18, ly, C[c.attitude], selected ? 12 : 11, 'right');
   }
@@ -163,7 +202,7 @@ export function drawHud(ctx, w, h, world, scene, ui) {
     const alpha = Math.min(1, m.ttl / 1.2), color = m.tone === 'warn' ? '#ff9c7a' : m.tone === 'good' ? '#8ff0a8' : m.tone === 'comm' ? '#ffe6a0' : '#cfe3f7';
     ctx.globalAlpha = alpha; label(ctx, m.from ? `${m.from}: “${m.text}”` : m.text, 18, my, color, 12, 'left'); ctx.globalAlpha = 1; my += 17;
   }
-  if (ui.hint) { label(ctx, ui.hint, w / 2, h - 110, '#bfe6ff', 12); }
+  if (ui.hint && !world.run) { label(ctx, ui.hint, w / 2, h - 110, '#bfe6ff', 12); }
 }
 
 // Navigation map -----------------------------------------------------------------------------
